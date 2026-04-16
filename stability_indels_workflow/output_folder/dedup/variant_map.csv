@@ -1,0 +1,4 @@
+hgvs,seq_id,representative_hgvs,is_representative,unique_fasta,uniprot_ac,trim_start,trim_end,wt_length,trimmed_wt_length,output_length,type,global_start,global_end,deleted_len,inserted_len,inserted_seq
+WT,986bc2bb,WT,True,output_folder/unique_sequences/986bc2bb.fasta,P00374,5,185,187,181,181,wt,,,0,0,
+p.Pro26del,ee4710f5,p.Pro26del,True,output_folder/unique_sequences/ee4710f5.fasta,P00374,5,185,187,181,180,del,26.0,26.0,1,0,
+p.Pro27del,ee4710f5,p.Pro26del,False,output_folder/unique_sequences/ee4710f5.fasta,P00374,5,185,187,181,180,del,27.0,27.0,1,0,

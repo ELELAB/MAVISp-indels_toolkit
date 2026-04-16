@@ -1,0 +1,129 @@
+import pandas as pd
+import os
+
+configfile: "config.yaml"
+
+model = (pd.read_csv(config["model"], keep_default_na=False)).iloc[0]
+protein = model["protein"]
+uniprot_ac = model["uniprot_ac"]
+trim_start = model["start"]
+trim_end = model["end"]
+
+wt_fasta_path = f"output_folder/wt_fasta/{uniprot_ac}.fasta"
+variant_map_path = "output_folder/dedup/variant_map.csv"
+unique_dir_path = "output_folder/unique_sequences"
+
+def get_seq_ids(_wildcards):
+    variant_map = checkpoints.build_unique_seqs.get().output.variant_map
+    df = pd.read_csv(variant_map, keep_default_na=False)
+    return sorted(df["seq_id"].drop_duplicates().tolist())
+
+def get_af2_outputs(wildcards):
+    return expand("output_folder/af2_models/{seq_id}/{seq_id}/ranking_debug.json",
+                  seq_id=get_seq_ids(wildcards))
+
+def get_rosetta_outputs(wildcards):
+    return expand("output_folder/rosetta_relax/{seq_id}/af_relax.sc",
+                  seq_id=get_seq_ids(wildcards))
+rule all:
+    input:
+        "output_folder/results/indel_summary.csv"
+
+rule download_fasta:
+    output:
+        fasta=wt_fasta_path
+    shell:
+        """
+        mkdir -p output_folder/wt_fasta
+        curl -L "https://rest.uniprot.org/uniprotkb/{uniprot_ac}.fasta" > {output.fasta}
+        """
+
+checkpoint build_unique_seqs:
+    input:
+        wt_fasta=wt_fasta_path
+    output:
+        variant_map=variant_map_path,
+        unique_dir=directory(unique_dir_path)
+    shell:
+        """
+        python3 scripts/build_unique_seqs.py \
+          -f {input.wt_fasta} \
+          -m {config[mutlist]} \
+          -u {uniprot_ac} \
+          -s {trim_start} \
+          -e {trim_end} \
+          -d {output.unique_dir} \
+          -o {output.variant_map}
+        """
+
+rule run_af2:
+    input:
+        fasta="output_folder/unique_sequences/{seq_id}.fasta"
+    output:
+        rank_json="output_folder/af2_models/{seq_id}/{seq_id}/ranking_debug.json"
+    params:
+        outdir=lambda wc: os.path.abspath(f"output_folder/af2_models/{wc.seq_id}")
+    threads: 8
+    shell:
+        """
+        mkdir -p {params.outdir}
+        python3 {config[af2][run_docker_py]} \
+          --fasta_paths={input.fasta} \
+          --max_template_date={config[af2][max_template_date]} \
+          --data_dir={config[af2][data_dir]} \
+          --output_dir={params.outdir} \
+          --model_preset={config[af2][model_preset]} \
+          --db_preset={config[af2][db_preset]} \
+          --models_to_relax={config[af2][models_to_relax]} \
+          --enable_gpu_relax={config[af2][enable_gpu_relax]} \
+          --use_gpu={config[af2][use_gpu]} \
+          --gpu_devices={config[af2][gpu_devices]}
+        """
+
+rule make_af2_model_list:
+    input:
+        rank_json="output_folder/af2_models/{seq_id}/{seq_id}/ranking_debug.json"
+    output:
+        model_list="output_folder/af2_models/{seq_id}/af2_models.list"
+    shell:
+        """
+        ls $(dirname {input.rank_json})/ranked_*.pdb | sort > {output.model_list}
+        """
+
+rule run_rosetta_relax:
+    input:
+        model_list="output_folder/af2_models/{seq_id}/af2_models.list"
+    output:
+        scorefile="output_folder/rosetta_relax/{seq_id}/af_relax.sc",
+        silent="output_folder/rosetta_relax/{seq_id}/af_relax.out"
+    threads:config['rosetta']['mpi_ranks']
+    shell:
+        """
+        mkdir -p output_folder/rosetta_relax/{wildcards.seq_id}
+
+        mpirun -np {threads} {config[rosetta][relax_bin]} \
+            -database {config[rosetta][database]} \
+            -in:file:l {input.model_list} \
+            -relax:constrain_relax_to_start_coords {config[rosetta][constrain_relax_to_start_coords]} \
+            -nstruct {config[rosetta][nstruct_per_input]} \
+            -out:file:silent {output.silent} \
+            -out:file:scorefile {output.scorefile}
+        """
+
+rule write_table:
+    input:
+        variant_map=lambda wc: checkpoints.build_unique_seqs.get().output.variant_map,
+        ranks=get_af2_outputs,
+        scores=get_rosetta_outputs
+    output:
+        table="output_folder/results/indel_summary.csv"
+    shell:
+        """
+        mkdir -p output_folder/results
+
+        python3 scripts/write_indel_table.py \
+          --map {input.variant_map} \
+          --ranks {input.ranks} \
+          --scores {input.scores} \
+          --out {output.table}
+        """
