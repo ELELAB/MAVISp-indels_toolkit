@@ -48,6 +48,11 @@ Expected columns: `protein`, `uniprot_ac`, `start`, `end`
     ```text
     tsp -N 8 snakemake -s Snakefile --cores 8
     ```
+After the run:
+
+   ```text
+   bash clean.sh
+   ```
 
 ## Output
 
