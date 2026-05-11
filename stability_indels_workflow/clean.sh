@@ -45,7 +45,15 @@ find "$AF2_DIR" -mindepth 2 -maxdepth 2 -type d | while read -r model_dir; do
         zip_and_remove confidences.zip "${confidences[@]}"
 
         pkl_files=(result_model_*_pred_*.pkl features.pkl)
-        zip_and_remove pkl_results.zip "${pkl_files[@]}"
+        if (( ${#pkl_files[@]} > 0 )); then
+            echo "  Removing PKL files"
+            rm -f "${pkl_files[@]}"
+        fi
+
+        if [[ -f pkl_results.zip ]]; then
+            echo "  Removing existing pkl_results.zip"
+            rm -f pkl_results.zip
+        fi
     )
 
     echo "Done $model_dir"
