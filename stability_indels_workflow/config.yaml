@@ -2,6 +2,7 @@ model: "input/model.csv"
 mutlist: "input/mutlist.txt"
 
 af2:
+  af2_env: "/usr/local/alphafold/venv/bin/activate"
   data_dir: "/scratch/databases/alphafold"
   run_docker_py: "/usr/local/alphafold/docker/run_docker.py"
   max_template_date: "9999-12-31"
@@ -13,6 +14,7 @@ af2:
   gpu_devices: "0"
 
 rosetta:
+  rosetta_env: "/usr/local/envs/rosettaddgprediction/bin/activate"
   mpi_ranks: 4
   relax_bin: "/usr/local/rosetta-2022.11/main/source/bin/relax.mpi.linuxgccrelease"
   database: "/usr/local/rosetta-2022.11/main/database"

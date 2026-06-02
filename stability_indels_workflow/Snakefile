@@ -67,7 +67,8 @@ rule run_af2:
     shell:
         """
         mkdir -p {params.outdir}
-        python3 {config[af2][run_docker_py]} \
+        source {config[af2][af2_env]}
+        python {config[af2][run_docker_py]} \
           --fasta_paths={input.fasta} \
           --max_template_date={config[af2][max_template_date]} \
           --data_dir={config[af2][data_dir]} \
@@ -100,6 +101,7 @@ rule run_rosetta_relax:
     shell:
         """
         mkdir -p output_folder/rosetta_relax/{wildcards.seq_id}
+        source {config[rosetta][rosetta_env]}
 
         mpirun -np {threads} {config[rosetta][relax_bin]} \
             -database {config[rosetta][database]} \
