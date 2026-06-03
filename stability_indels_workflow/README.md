@@ -37,7 +37,7 @@ Expected columns: `protein`, `uniprot_ac`, `start`, `end`
     p.Pro27del
     p.Gly30_Val31delinsAla
    ```
-⚠️ **The pipeline only supports in-frame insertions, deletions, delins, and duplications of up to 3 amino acids.** 
+⚠️ **The pipeline only supports in-frame insertions, deletions, delins, and duplications of up to 3 amino acids.**
 
 ## Run
 
@@ -46,7 +46,8 @@ Expected columns: `protein`, `uniprot_ac`, `start`, `end`
 - From the workflow directory:
 
     ```text
-    tsp -N 8 snakemake -s Snakefile --cores 8
+    module load python
+    tsp -N 12 snakemake -s Snakefile --cores 12
     ```
 After the run:
 
