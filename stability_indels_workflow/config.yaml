@@ -8,7 +8,7 @@ af2:
   max_template_date: "9999-12-31"
   model_preset: "monomer"
   db_preset: "full_dbs"
-  models_to_relax: "all"
+  models_to_relax: "none"
   enable_gpu_relax: false
   use_gpu: true
   gpu_devices: "0"
