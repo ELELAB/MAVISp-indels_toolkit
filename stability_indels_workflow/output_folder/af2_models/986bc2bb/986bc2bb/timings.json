@@ -1,0 +1,18 @@
+{
+    "features": 1785.7462570667267,
+    "process_features_model_1_pred_0": 4.970237493515015,
+    "predict_and_compile_model_1_pred_0": 172.5251021385193,
+    "process_features_model_2_pred_0": 2.875155210494995,
+    "predict_and_compile_model_2_pred_0": 149.67902278900146,
+    "process_features_model_3_pred_0": 2.5212347507476807,
+    "predict_and_compile_model_3_pred_0": 139.54280948638916,
+    "process_features_model_4_pred_0": 2.6106483936309814,
+    "predict_and_compile_model_4_pred_0": 136.87779879570007,
+    "process_features_model_5_pred_0": 2.485086679458618,
+    "predict_and_compile_model_5_pred_0": 125.27191805839539,
+    "relax_model_2_pred_0": 9.714603662490845,
+    "relax_model_5_pred_0": 8.106663465499878,
+    "relax_model_1_pred_0": 5.581380128860474,
+    "relax_model_4_pred_0": 6.321064233779907,
+    "relax_model_3_pred_0": 9.249167203903198
+}
