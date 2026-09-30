@@ -1,0 +1,13 @@
+{
+    "features": 1664.6391682624817,
+    "process_features_model_1_pred_0": 5.608896493911743,
+    "predict_and_compile_model_1_pred_0": 124.02567386627197,
+    "process_features_model_2_pred_0": 2.679440975189209,
+    "predict_and_compile_model_2_pred_0": 111.33585667610168,
+    "process_features_model_3_pred_0": 2.296741485595703,
+    "predict_and_compile_model_3_pred_0": 96.71848201751709,
+    "process_features_model_4_pred_0": 2.3815393447875977,
+    "predict_and_compile_model_4_pred_0": 93.95555830001831,
+    "process_features_model_5_pred_0": 2.3655526638031006,
+    "predict_and_compile_model_5_pred_0": 90.1303927898407
+}

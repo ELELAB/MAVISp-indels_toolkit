@@ -1,2 +1,2 @@
-p.Pro26del
-p.Pro27del
+p.Ala10del
+p.Ala10_Val11insGly
