@@ -1,17 +1,23 @@
 model: "input/model.csv"
 mutlist: "input/mutlist.txt"
 
+structure_qc:
+  pdb_selres_env: ". /usr/local/envs/py310/bin/activate"
+  procheck_env: "export prodir=/usr/local/procheck && export PATH=$PATH:$prodir"
+  procheck_chain: "A"
+  procheck_resolution: "2.0"
+
 af2:
   af2_env: "/usr/local/alphafold/venv/bin/activate"
   data_dir: "/scratch/databases/alphafold"
   run_docker_py: "/usr/local/alphafold/docker/run_docker.py"
-  max_template_date: "9999-12-31"
+  max_template_date: "9999-11-01"
   model_preset: "monomer"
   db_preset: "full_dbs"
   models_to_relax: "none"
   enable_gpu_relax: false
   use_gpu: true
-  gpu_devices: "0"
+  gpu_devices: "1"
 
 rosetta:
   rosetta_env: "/usr/local/envs/rosettaddgprediction/bin/activate"

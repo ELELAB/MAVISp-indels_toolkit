@@ -1,0 +1,16 @@
+{
+    "plddts": {
+        "model_1_pred_0": 96.50390629222495,
+        "model_2_pred_0": 96.63171174713348,
+        "model_3_pred_0": 94.68279643009303,
+        "model_4_pred_0": 94.90513656608336,
+        "model_5_pred_0": 95.27051348824496
+    },
+    "order": [
+        "model_2_pred_0",
+        "model_1_pred_0",
+        "model_5_pred_0",
+        "model_4_pred_0",
+        "model_3_pred_0"
+    ]
+}

@@ -1,6 +1,6 @@
 # Stability indels workflow
 
-Snakemake pipeline for modelling short in-frame protein indels with AlphaFold2, performing Rosetta relax on trimmed variant structures, and generating a final summary table.
+Snakemake pipeline for modelling short in-frame protein indels with AlphaFold2, trimming the predicted structures, assessing model quality with PROCHECK, performing Rosetta Relax, and generating a final summary table.
 
 ## Before you start
 
@@ -11,6 +11,7 @@ Make sure the workflow directory contains the following:
    ```text
     ├── Snakefile
     ├── config.yaml
+    ├── clean.sh
     ├── input/
     │   ├── model.csv
     │   └── mutlist.txt
@@ -39,6 +40,17 @@ Expected columns: `protein`, `uniprot_ac`, `start`, `end`
    ```
 ⚠️ **The pipeline only supports in-frame insertions, deletions, delins, and duplications of up to 3 amino acids.**
 
+## Workflow
+For each WT and variant sequence, the pipeline:
+1. Generates five ranked AlphaFold2 models from the full-length sequence.
+2. Trims each model to the region defined in `model.csv`.
+3. Assesses the quality of all five trimmed models with PROCHECK.
+4. Performs Rosetta Relax using the trimmed AF2 structures.
+5. Calculates ΔpLDDT and Rosetta ΔΔG relative to WT.
+6. Generates the final summary table.
+
+The PROCHECK quality classification criteria were adapted from the [`ELELAB/mutatex_pipelines`](https://github.com/ELELAB/mutatex_pipelines) repository.
+
 ## Run
 
 ⚠️ Before running, check which GPU is available and set `gpu_devices` in `config.yaml` accordingly.
@@ -57,8 +69,16 @@ After the run:
 
 ## Output
 
-- Table reporting the ΔplDDT and ΔΔG in REU upon indel mutation.
+- Table reporting the ΔpLDDT and ΔΔG in REU upon indel mutation.
 
     ```text
     output_folder/results/indel_summary.csv
    ```
+### Additional intermediate outputs include:
+
+- output_folder/af2_models/
+- output_folder/trimmed_af2_models/
+- output_folder/procheck/
+- output_folder/rosetta_relax/
+
+⚠️ `clean.sh` compresses large intermediate outputs and removes AlphaFold2 result pickle files that are not required for downstream analysis.

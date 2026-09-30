@@ -1,34 +1,35 @@
 #!/usr/bin/env python3
 
 import argparse
-import json
-import sys
 from pathlib import Path
 import pandas as pd
 
 def read_top3_mean_score(scorefile):
     with open(scorefile) as fh:
         score_lines = [line.strip() for line in fh if line.startswith("SCORE:")]
+
     header = score_lines[0].split()
     data_rows = [line.split() for line in score_lines[1:]]
     df = pd.DataFrame(data_rows, columns=header)
     df["total_score"] = pd.to_numeric(df["total_score"])
+
     if len(df) != 50:
-        raise ValueError(f"Unexpected format in the score file {scorefile}")
+        raise ValueError(f"Expected 50 Rosetta structures in {scorefile}, found {len(df)}")
+
     return df.nsmallest(3, "total_score")["total_score"].mean()
 
-def read_mean_plddt(rankfile):
-    with open(rankfile) as fh:
-        rank = json.load(fh)
-    return pd.Series(rank["plddts"], dtype=float).mean()
-
-def map_seq_to_file(paths):
-    return {Path(path).parent.name: path for path in paths}
+def read_mean_plddt(metrics_file):
+    df = pd.read_csv(metrics_file)
+    if "mean_plddt" not in df.columns:
+        raise ValueError(f"Missing 'mean_plddt' column in {metrics_file}")
+    if len(df) != 5:
+        raise ValueError(f"Expected 5 AlphaFold models in {metrics_file}, found {len(df)}")
+    return df["mean_plddt"].mean()
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("-m", "--map", required=True, help="Variant map CSV")
-    parser.add_argument("-r", "--ranks", nargs="+", required=True, help="AF2 ranking_debug.json files")
+    parser.add_argument("-a", "--af-metrics", nargs="+", required=True, help="AlphaFold trimmed-model metrics CSV files")
     parser.add_argument("-s", "--scores", nargs="+", required=True, help="Rosetta score files")
     parser.add_argument("-o", "--out", required=True, help="Output summary table")
     args = parser.parse_args()
@@ -37,33 +38,43 @@ def main():
     out_table.parent.mkdir(parents=True, exist_ok=True)
 
     variant_map = pd.read_csv(args.map, keep_default_na=False)
-    rank_files = map_seq_to_file(args.ranks)
-    score_files = map_seq_to_file(args.scores)
+    af_metric_files = {Path(path).parent.name: path for path in args.af_metrics}
+    score_files = {Path(path).parent.name: path for path in args.scores}
 
-    # WT calculations:
+    # WT calculations
     wt_rows = variant_map[variant_map["hgvs"] == "WT"]
-    wt_row = wt_rows.iloc[0]
-    wt_seq_id = wt_row["seq_id"]
-    if wt_seq_id not in rank_files:
-        raise ValueError(f"No AF2 output file 'ranking_debug.json' found for WT seq_id {wt_seq_id}")
-    if wt_seq_id not in score_files:
-        raise ValueError(f"No Rosetta score file found for WT seq_id {wt_seq_id}")
-    wt_len = int(wt_row["output_length"])
-    wt_dg = read_top3_mean_score(score_files[wt_seq_id])
-    wt_mean_plddt = read_mean_plddt(rank_files[wt_seq_id])
 
-    # Variant calculations:
+    if len(wt_rows) != 1:
+        raise ValueError(f"Expected exactly one WT row in {args.map}, found {len(wt_rows)}")
+
+    wt_row = wt_rows.iloc[0]
+    wt_id = wt_row["representative_id"]
+
+    if wt_id not in af_metric_files:
+        raise ValueError(f"No AlphaFold metrics file found for WT representative {wt_id}")
+    if wt_id not in score_files:
+        raise ValueError(f"No Rosetta score file found for WT representative {wt_id}")
+
+    wt_len = int(wt_row["trimmed_wt_length"])
+    wt_dg = read_top3_mean_score(score_files[wt_id])
+    wt_mean_plddt = read_mean_plddt(af_metric_files[wt_id])
+
+    # Variant calculations
     rows = []
+
     for _, row_in in variant_map[variant_map["hgvs"] != "WT"].iterrows():
         hgvs = row_in["hgvs"]
-        seq_id = row_in["seq_id"]
-        if seq_id not in rank_files:
-            raise ValueError(f"No AF2 rank file found for seq_id {seq_id} ({hgvs})")
-        if seq_id not in score_files:
-            raise ValueError(f"No Rosetta score file found for seq_id {seq_id} ({hgvs})")
-        variant_len = int(row_in["output_length"])
-        variant_mean_plddt = read_mean_plddt(rank_files[seq_id])
-        variant_dg = read_top3_mean_score(score_files[seq_id])
+        representative_id = row_in["representative_id"]
+
+        if representative_id not in af_metric_files:
+            raise ValueError(f"No AlphaFold metrics file found for representative {representative_id} ({hgvs})")
+        if representative_id not in score_files:
+            raise ValueError(f"No Rosetta score file found for representative {representative_id} ({hgvs})")
+
+        variant_len = int(row_in["trimmed_variant_length"])
+        variant_mean_plddt = read_mean_plddt(af_metric_files[representative_id])
+        variant_dg = read_top3_mean_score(score_files[representative_id])
+
         rows.append({"hgvs": hgvs,
                      "type": row_in["type"],
                      "wt_length": wt_len,
@@ -80,9 +91,9 @@ def main():
     df = df.sort_values("hgvs").reset_index(drop=True)
     df.to_csv(out_table, index=False)
 
+
 if __name__ == "__main__":
     try:
         main()
     except Exception as e:
-        print(f"ERROR: {type(e).__name__}: {e}", file=sys.stderr)
-        sys.exit(1)
+            raise SystemExit(f"ERROR: {type(e).__name__}: {e}")
