@@ -3,6 +3,11 @@ import subprocess
 import os
 import pandas as pd
 from snakemake.exceptions import WorkflowError
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.join(workflow.basedir, "scripts"))
+from write_indel_table import read_scores
 
 configfile: "config.yaml"
 
@@ -26,16 +31,31 @@ def get_af_metric_outputs(wildcards):
     return expand("output_folder/af_metrics/{representative_id}/metrics.csv",
                   representative_id=get_representative_ids(wildcards))
 
-
 def get_procheck_flags(wildcards):
     return expand("output_folder/procheck/{representative_id}/ranked_{rank}/ranked_{rank}_procheck.done",
                   representative_id=wildcards.representative_id,
                   rank=range(5))
 
-
-def get_rosetta_outputs(wildcards):
+def get_score_outputs(wildcards):
     return expand("output_folder/rosetta_relax/{representative_id}/af_relax.sc",
                   representative_id=get_representative_ids(wildcards))
+
+def get_qc_outputs(wildcards):
+    representatives = get_representative_ids(wildcards)
+    return (expand("output_folder/procheck/{representative_id}/ranked_{rank}/ranked_{rank}_procheck.done",
+                   representative_id=representatives, rank=range(5))
+            + expand("output_folder/procheck_relaxed/{representative_id}/best_{rank}/best_{rank}_procheck.done",
+                     representative_id=representatives, rank=range(1, 4)))
+
+def get_procheck_model_dir(wildcards):
+    if wildcards.qc_dir == "procheck":
+        return f"output_folder/trimmed_af2_models/{wildcards.representative_id}"
+    return f"output_folder/relaxed_top3/{wildcards.representative_id}"
+
+wildcard_constraints:
+    qc_dir="procheck|procheck_relaxed",
+    model="ranked_[0-4]|best_[1-3]"
+
 
 rule all:
     input:
@@ -52,7 +72,9 @@ rule download_fasta:
 
 checkpoint build_unique_seqs:
     input:
-        wt_fasta=wt_fasta_path
+        wt_fasta=wt_fasta_path,
+	mutlist=config["mutlist"],
+        model=config["model"]
     output:
         variant_map=variant_map_path,
         unique_dir=directory(unique_dir_path),
@@ -61,7 +83,7 @@ checkpoint build_unique_seqs:
         """
         python3 scripts/build_unique_seqs.py \
           -f {input.wt_fasta} \
-          -m {config[mutlist]} \
+          -m {input.mutlist} \
           -u {uniprot_ac} \
           -s {trim_start} \
           -e {trim_end} \
@@ -72,7 +94,10 @@ checkpoint build_unique_seqs:
 
 rule run_af2:
     input:
-        fasta="output_folder/unique_sequences/{representative_id}.fasta"
+        fasta="output_folder/unique_sequences/{representative_id}.fasta",
+        wt_qc=lambda wc:
+            [] if wc.representative_id == "WT"
+            else ["output_folder/wt_qc/checked.done"]    
     output:
         rank_json="output_folder/af2_models/{representative_id}/{representative_id}/ranking_debug.json"
     params:
@@ -125,6 +150,20 @@ rule make_trimmed_model_list:
         mkdir -p $(dirname {output.model_list})
         ls {input.trimmed_dir}/ranked_*.pdb | sort > {output.model_list}
         """
+rule check_wt:
+    input:
+         flags=[f"output_folder/procheck/WT/ranked_{i}/ranked_{i}_procheck.done"
+            for i in range(5)]
+    output:
+        flag="output_folder/wt_qc/checked.done"
+    run:
+        labels = [Path(f).read_text().strip() for f in input.flags]
+        if any(label not in {"Green", "Yellow", "Red"} for label in labels):
+            raise WorkflowError("Invalid WT PROCHECK classification")
+        if "Red" in labels:
+            raise WorkflowError("WT failed pre-Relax PROCHECK. Review WT before modelling variants.")
+        Path(output.flag).parent.mkdir(parents=True, exist_ok=True)
+        Path(output.flag).write_text("checked\n")
 
 rule collect_af_metrics:
     input:
@@ -141,34 +180,34 @@ rule collect_af_metrics:
 
 rule run_procheck:
     input:
-        trimmed_dir="output_folder/trimmed_af2_models/{representative_id}"
+        model_dir=get_procheck_model_dir
     output:
-        sum_file="output_folder/procheck/{representative_id}/ranked_{rank}/ranked_{rank}.sum"
+        sum_file="output_folder/{qc_dir}/{representative_id}/{model}/{model}.sum"
     params:
-        outdir=lambda wc: os.path.abspath(f"output_folder/procheck/{wc.representative_id}/ranked_{wc.rank}"),
-        pdb=lambda wc: os.path.abspath(f"output_folder/trimmed_af2_models/{wc.representative_id}/ranked_{wc.rank}.pdb"),
+        outdir=lambda wc: os.path.abspath(f"output_folder/{wc.qc_dir}/{wc.representative_id}/{wc.model}"),
+        pdb=lambda wc, input: os.path.abspath(os.path.join(input.model_dir, f"{wc.model}.pdb")),
         env=config["structure_qc"]["procheck_env"],
         chain=config["structure_qc"]["procheck_chain"],
         resolution=config["structure_qc"]["procheck_resolution"]
     shell:
         """
-        mkdir -p {params.outdir}
-        cd {params.outdir}
+        mkdir -p {params.outdir:q}
+        cd {params.outdir:q}
         {params.env}
-        procheck.scr {params.pdb} {params.chain} {params.resolution}
-        test -f ranked_{wildcards.rank}.sum
+        procheck.scr {params.pdb:q} {params.chain:q} {params.resolution:q}
+        test -f {wildcards.model}.sum
         """
 
 rule classify_procheck:
     input:
-        sum_file="output_folder/procheck/{representative_id}/ranked_{rank}/ranked_{rank}.sum"
+        sum_file="output_folder/{qc_dir}/{representative_id}/{model}/{model}.sum"
     output:
-        report="output_folder/procheck/{representative_id}/ranked_{rank}/ranked_{rank}_procheck.csv",
-        flag="output_folder/procheck/{representative_id}/ranked_{rank}/ranked_{rank}_procheck.done"
+        report="output_folder/{qc_dir}/{representative_id}/{model}/{model}_procheck.csv",
+        flag="output_folder/{qc_dir}/{representative_id}/{model}/{model}_procheck.done"
     params:
         script=os.path.join(workflow.basedir, "scripts", "classify_procheck.py")
     run:
-        subprocess.run(["python",
+        subprocess.run(["python3",
                         params.script,
                         "-i", os.path.abspath(input.sum_file),
                         "-o", os.path.abspath(output.report),
@@ -176,30 +215,20 @@ rule classify_procheck:
                         check=True)
 
         with open(output.report, newline="") as fh:
-            reader = csv.DictReader(fh)
-            rows = [r for r in reader if r["File"] != "SUMMARY"]
+            rows = [r for r in csv.DictReader(fh) if r["File"] != "SUMMARY"]
 
         if len(rows) != 1:
             raise WorkflowError(f"Expected exactly one PROCHECK classification row in {output.report}, found {len(rows)}")
 
         classification = rows[0]["Classification"].strip()
-
-        if classification == "Green":
-            print(f"PASS: PROCHECK classified {wildcards.representative_id} ranked_{wildcards.rank} as Green.")
-            with open(output.flag, "w") as fh:
-                fh.write("Green\n")
-
-        elif classification == "Yellow":
-            print(f"WARNING: PROCHECK classified {wildcards.representative_id} ranked_{wildcards.rank} as Yellow. Continuing workflow.")
-            with open(output.flag, "w") as fh:
-                fh.write("Yellow\n")
-
-        elif classification == "Red":
-            raise WorkflowError(f"PROCHECK classified {wildcards.representative_id} ranked_{wildcards.rank} as Red. Stopping workflow.")
-
-        else:
+        if classification not in {"Green", "Yellow", "Red"}:
             raise WorkflowError(f"Unknown PROCHECK classification '{classification}' in {output.report}")
 
+        if classification != "Green":
+            action = "continuing to Relax" if wildcards.qc_dir == "procheck" else "recording final QC"
+            print(f"WARNING: {wildcards.representative_id} {wildcards.model} is {classification}; {action}.")
+
+        Path(output.flag).write_text(classification + "\n")
 
 rule run_rosetta_relax:
     input:
@@ -223,11 +252,42 @@ rule run_rosetta_relax:
             -out:file:scorefile {output.scorefile}
         """
 
+rule extract_top3:
+    input:
+        scorefile="output_folder/rosetta_relax/{representative_id}/af_relax.sc",
+        silent="output_folder/rosetta_relax/{representative_id}/af_relax.out"
+    output:
+        models=directory("output_folder/relaxed_top3/{representative_id}")
+    params:
+        extract_bin=config["rosetta"]["extract_bin"]
+    run:
+        selected = read_scores(input.scorefile).nsmallest(3, "total_score")
+        tags = selected["description"].tolist()
+        folder = Path(output.models).resolve()
+        folder.mkdir(parents=True, exist_ok=True)
+        silent = os.path.abspath(input.silent)
+        extract_bin = os.path.abspath(params.extract_bin)
+        shell("""
+            source {config[rosetta][rosetta_env]:q}
+            cd {folder:q}
+            {extract_bin:q} \
+              -database {config[rosetta][database]:q} \
+              -in:file:silent {silent:q} \
+              -in:file:tags {tags:q} \
+              -overwrite
+        """)
+
+        for rank, tag in enumerate(tags, 1):
+            (folder / f"{tag}.pdb").rename(folder / f"best_{rank}.pdb")
+        selected.to_csv(folder / "selected_scores.csv", index=False)
+
 rule write_table:
     input:
-        variant_map=lambda wc: checkpoints.build_unique_seqs.get().output.variant_map,
+        variant_map=lambda wc:
+            checkpoints.build_unique_seqs.get().output.variant_map,
         metrics=get_af_metric_outputs,
-        scores=get_rosetta_outputs
+        scores=get_score_outputs,
+        qc=get_qc_outputs
     output:
         table="output_folder/results/indel_summary.csv"
     shell:
@@ -237,7 +297,7 @@ rule write_table:
         python3 scripts/write_indel_table.py \
           --map {input.variant_map} \
           --af-metrics {input.metrics} \
+          --out {output.table} \
           --scores {input.scores} \
-          --out {output.table}
+          --qc {input.qc}
         """
-

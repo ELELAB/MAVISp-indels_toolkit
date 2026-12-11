@@ -1,22 +1,22 @@
 
  +----------<<<  P  R  O  C  H  E  C  K     S  U  M  M  A  R  Y  >>>----------+
  |                                                                            |
- | /scratch/rosetta_indels_collection/elenikia/dhfr/fr   2.0  A  180 residues |
+ | /scratch/rosetta_indels_collection/elenikia/stabili   2.0  A  180 residues |
  |                                                                            |
- | Ramachandran plot:   93.5% core    6.5% allow    0.0% gener    0.0% disall |
+ | Ramachandran plot:   95.5% core    4.5% allow    0.0% gener    0.0% disall |
  |                                                                            |
  | All Ramachandrans:    0 labelled residues (out of 178)                     |
  | Chi1-chi2 plots:      0 labelled residues (out of 120)                     |
  | Main-chain params:    6 better     0 inside      0 worse                   |
  | Side-chain params:    5 better     0 inside      0 worse                   |
  |                                                                            |
-*| Residue properties: Max.deviation:     4.6              Bad contacts:    7 |
-*|                     Bond len/angle:    8.2    Morris et al class:  1  1  3 |
+*| Residue properties: Max.deviation:     4.6              Bad contacts:    8 |
+*|                     Bond len/angle:    8.7    Morris et al class:  1  1  3 |
 +|     2 cis-peptides                                                         |
- | G-factors           Dihedrals:   0.02  Covalent:  -0.05    Overall:  -0.03 |
+ | G-factors           Dihedrals:  -0.01  Covalent:  -0.08    Overall:  -0.05 |
  |                                                                            |
- | M/c bond lengths: 91.9% within limits   8.1% highlighted                   |
- | M/c bond angles:  95.8% within limits   4.2% highlighted                   |
+ | M/c bond lengths: 90.6% within limits   9.4% highlighted                   |
+ | M/c bond angles:  94.8% within limits   5.2% highlighted                   |
  | Planar groups:   100.0% within limits   0.0% highlighted                   |
  |                                                                            |
  +----------------------------------------------------------------------------+

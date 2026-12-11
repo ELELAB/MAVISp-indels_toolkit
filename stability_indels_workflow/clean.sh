@@ -3,6 +3,7 @@ set -euo pipefail
 
 AF2_DIR="output_folder/af2_models"
 PROCHECK_DIR="output_folder/procheck"
+PROCHECK_RELAXED_DIR="output_folder/procheck_relaxed"
 ROSETTA_DIR="output_folder/rosetta_relax"
 
 zip_and_remove() {
@@ -72,7 +73,7 @@ find "$AF2_DIR" -mindepth 2 -maxdepth 2 -type d | while read -r model_dir; do
     )
 done
 
-find "$PROCHECK_DIR" -mindepth 2 -maxdepth 2 -type d | while read -r model_dir; do
+find "$PROCHECK_DIR" "$PROCHECK_RELAXED_DIR" -mindepth 2 -maxdepth 2 -type d | while read -r model_dir; do
     echo "Processing $model_dir"
 
     (

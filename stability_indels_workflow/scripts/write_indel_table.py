@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 
 import argparse
+import math
 from pathlib import Path
 import pandas as pd
 
-def read_top3_mean_score(scorefile):
+def read_scores(scorefile):
     with open(scorefile) as fh:
         score_lines = [line.strip() for line in fh if line.startswith("SCORE:")]
 
@@ -16,7 +17,14 @@ def read_top3_mean_score(scorefile):
     if len(df) != 50:
         raise ValueError(f"Expected 50 Rosetta structures in {scorefile}, found {len(df)}")
 
-    return df.nsmallest(3, "total_score")["total_score"].mean()
+    if (not df["total_score"].map(math.isfinite).all()
+            or df["description"].duplicated().any()):
+        raise ValueError(f"Invalid scores or duplicate structure tags in {scorefile}")
+
+    return df
+
+def read_top3_mean_score(scorefile):
+    return read_scores(scorefile).nsmallest(3, "total_score")["total_score"].mean()
 
 def read_mean_plddt(metrics_file):
     df = pd.read_csv(metrics_file)
@@ -31,6 +39,7 @@ def main():
     parser.add_argument("-m", "--map", required=True, help="Variant map CSV")
     parser.add_argument("-a", "--af-metrics", nargs="+", required=True, help="AlphaFold trimmed-model metrics CSV files")
     parser.add_argument("-s", "--scores", nargs="+", required=True, help="Rosetta score files")
+    parser.add_argument("--qc", nargs="+", required=True, help="Pre- and post-Relax PROCHECK flags")
     parser.add_argument("-o", "--out", required=True, help="Output summary table")
     args = parser.parse_args()
 
@@ -40,6 +49,22 @@ def main():
     variant_map = pd.read_csv(args.map, keep_default_na=False)
     af_metric_files = {Path(path).parent.name: path for path in args.af_metrics}
     score_files = {Path(path).parent.name: path for path in args.scores}
+    qc_flags = {str(Path(path).resolve()): Path(path).read_text().strip() for path in args.qc}
+    if any(label not in {"Green", "Yellow", "Red"} for label in qc_flags.values()):
+        raise ValueError("Invalid PROCHECK classification")
+
+    def get_qc(rep, stage):
+        directory, prefix, ranks = (("procheck", "ranked", range(5)) if stage == "pre"
+                                    else ("procheck_relaxed", "best", range(1, 4)))
+        labels = {}
+        for rank in ranks:
+            model = f"{prefix}_{rank}"
+            path = str((Path("output_folder") / directory / rep / model / f"{model}_procheck.done").resolve())
+            labels[model] = qc_flags[path]
+        return max(labels.values(), key={"Green": 0, "Yellow": 1, "Red": 2}.get)
+
+    qc = {rep: {stage: get_qc(rep, stage) for stage in ("pre", "post")}
+          for rep in variant_map["representative_id"].unique()}
 
     # WT calculations
     wt_rows = variant_map[variant_map["hgvs"] == "WT"]
@@ -85,11 +110,13 @@ def main():
                      "ddg": wt_len * (variant_dg / variant_len) - wt_dg,
                      "wt_mean_plddt": wt_mean_plddt,
                      "variant_mean_plddt": variant_mean_plddt,
-                     "dplddt": variant_mean_plddt - wt_mean_plddt})
+                     "dplddt": variant_mean_plddt - wt_mean_plddt,
+                     "procheck_pre": qc[representative_id]["pre"],
+                     "procheck_post": qc[representative_id]["post"]})
 
     df = pd.DataFrame(rows)
     df = df.sort_values("hgvs").reset_index(drop=True)
-    df.to_csv(out_table, index=False)
+    df.to_csv(out_table, index=False, na_rep="NA")
 
 
 if __name__ == "__main__":
