@@ -17,12 +17,13 @@ af2:
   models_to_relax: "none"
   enable_gpu_relax: false
   use_gpu: true
-  gpu_devices: "1"
+  gpu_devices: "0"
 
 rosetta:
   rosetta_env: "/usr/local/envs/rosettaddgprediction/bin/activate"
   mpi_ranks: 4
   relax_bin: "/usr/local/rosetta-2022.11/main/source/bin/relax.mpi.linuxgccrelease"
+  extract_bin: "/usr/local/rosetta-2022.11/main/source/bin/extract_pdbs.mpi.linuxgccrelease"
   database: "/usr/local/rosetta-2022.11/main/database"
   constrain_relax_to_start_coords: true
   nstruct_per_input: 10

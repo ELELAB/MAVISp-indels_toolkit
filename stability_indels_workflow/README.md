@@ -41,13 +41,16 @@ Expected columns: `protein`, `uniprot_ac`, `start`, `end`
 ⚠️ **The pipeline only supports in-frame insertions, deletions, delins, and duplications of up to 3 amino acids.**
 
 ## Workflow
+The WT models are generated and checked first. A Red pre-Relax PROCHECK classification in any WT model stops variant modelling.
+
 For each WT and variant sequence, the pipeline:
 1. Generates five ranked AlphaFold2 models from the full-length sequence.
 2. Trims each model to the region defined in `model.csv`.
 3. Assesses the quality of all five trimmed models with PROCHECK.
 4. Performs Rosetta Relax using the trimmed AF2 structures.
-5. Calculates ΔpLDDT and Rosetta ΔΔG relative to WT.
-6. Generates the final summary table.
+5. Selects the three lowest-scoring relaxed structures and assesses them with PROCHECK.
+6. Calculates ΔpLDDT and length-normalized Rosetta ΔΔG relative to WT.
+7. Generates the final summary table.
 
 The PROCHECK quality classification criteria were adapted from the [`ELELAB/mutatex_pipelines`](https://github.com/ELELAB/mutatex_pipelines) repository.
 
@@ -69,7 +72,7 @@ After the run:
 
 ## Output
 
-- Table reporting the ΔpLDDT and ΔΔG in REU upon indel mutation.
+- Table reporting ΔpLDDT, length-normalized Rosetta ΔΔG (REU), and pre- and post-Relax PROCHECK classifications for each indel variant.
 
     ```text
     output_folder/results/indel_summary.csv
@@ -80,5 +83,8 @@ After the run:
 - output_folder/trimmed_af2_models/
 - output_folder/procheck/
 - output_folder/rosetta_relax/
+- output_folder/wt_qc/
+- output_folder/relaxed_top3/
+- output_folder/procheck_relaxed/
 
-⚠️ `clean.sh` compresses large intermediate outputs and removes AlphaFold2 result pickle files that are not required for downstream analysis.
+⚠️ `clean.sh` compresses large intermediate outputs, including auxiliary PROCHECK files before and after Relax, and removes AlphaFold2 result pickle files that are not required for downstream analysis. Run it only after completion. Restore required archived files before rerunning affected steps.

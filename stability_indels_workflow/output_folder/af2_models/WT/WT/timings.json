@@ -1,13 +1,13 @@
 {
-    "features": 1609.2906186580658,
-    "process_features_model_1_pred_0": 4.668869972229004,
-    "predict_and_compile_model_1_pred_0": 119.57823419570923,
-    "process_features_model_2_pred_0": 2.6933670043945312,
-    "predict_and_compile_model_2_pred_0": 109.374831199646,
-    "process_features_model_3_pred_0": 2.2286856174468994,
-    "predict_and_compile_model_3_pred_0": 92.739173412323,
-    "process_features_model_4_pred_0": 2.2363321781158447,
-    "predict_and_compile_model_4_pred_0": 92.0748438835144,
-    "process_features_model_5_pred_0": 2.219923734664917,
-    "predict_and_compile_model_5_pred_0": 86.40077185630798
+    "features": 1679.7169139385223,
+    "process_features_model_1_pred_0": 6.545122146606445,
+    "predict_and_compile_model_1_pred_0": 119.93135142326355,
+    "process_features_model_2_pred_0": 2.9595813751220703,
+    "predict_and_compile_model_2_pred_0": 111.21600937843323,
+    "process_features_model_3_pred_0": 2.4524893760681152,
+    "predict_and_compile_model_3_pred_0": 93.22382688522339,
+    "process_features_model_4_pred_0": 2.4973371028900146,
+    "predict_and_compile_model_4_pred_0": 92.38383030891418,
+    "process_features_model_5_pred_0": 2.3813700675964355,
+    "predict_and_compile_model_5_pred_0": 87.75212574005127
 }
